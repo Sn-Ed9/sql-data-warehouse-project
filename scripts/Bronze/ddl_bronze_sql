@@ -1,0 +1,332 @@
+/*
+=========================================================
+DDL Script: Create Bronze Tables
+=========================================================
+
+Purpose:
+    This script creates the Bronze schema and tables
+    required to store raw CRM and ERP source data.
+
+Tables Created:
+    CRM:
+        - crm_cust_info
+        - crm_prd_info
+        - crm_sales_details
+
+    ERP:
+        - erp_cust_az12
+        - erp_loc_a101
+        - erp_px_cat_g1v2
+
+=========================================================
+*/
+
+-- Create customer information table
+DROP TABLE IF EXISTS Bronze.crm_cust_info;
+
+CREATE TABLE Bronze.crm_cust_info (
+    cst_id INT,
+    cst_key NVARCHAR(50),
+    cst_firstname NVARCHAR(50),
+    cst_lastname NVARCHAR(50),
+    cst_material_status NVARCHAR(50),
+    cst_gndr NVARCHAR(50),
+    cst_create_date DATE
+);
+
+
+-- Create product information table
+DROP TABLE IF EXISTS Bronze.crm_prd_info;
+
+CREATE TABLE Bronze.crm_prd_info (
+    prd_id INT,
+    prd_key NVARCHAR(50),
+    prd_nm NVARCHAR(50),
+    prd_cost INT,
+    prd_line NVARCHAR(50),
+    prd_start_dt DATETIME,
+    prd_end_dt DATETIME
+);
+
+
+
+IF OBJECT_ID('crm_sales_details', 'U') IS NULL
+BEGIN
+    CREATE TABLE crm_sales_details (
+       sls_ord_num NVARCHAR(50),
+sls_prd_key NVARCHAR(50),
+sls_cust_id INT,
+sls_ordr_date INT,
+sls_ship_date INT,
+sls_due_date INT,
+sls_sales INT,
+sls_quantity INT,
+sls_price INT
+);
+END;
+
+
+
+-- Create customer location table
+DROP TABLE IF EXISTS Bronze.erp_loc_a101;
+
+CREATE TABLE Bronze.erp_loc_a101 (
+    cid NVARCHAR(50),
+    cntry NVARCHAR(50)
+);
+
+
+-- Create customer information table
+DROP TABLE IF EXISTS Bronze.erp_cust_az12;
+
+CREATE TABLE Bronze.erp_cust_az12 (
+    cid NVARCHAR(50),
+    bdate DATE,
+    gen NVARCHAR(50)
+);
+
+
+
+-- Create product category table
+DROP TABLE IF EXISTS Bronze.erp_px_cat_g1v2;
+
+CREATE TABLE Bronze.erp_px_cat_g1v2 (
+    id NVARCHAR(50),
+    cat NVARCHAR(50),
+    subcat NVARCHAR(50),
+    maintenance NVARCHAR(50)
+);
+
+
+
+
+/*
+=========================================================
+Stored Procedure: Load Bronze Layer
+=========================================================
+
+Purpose:
+    This stored procedure loads raw data from CRM and ERP
+    CSV files into the Bronze Layer.
+
+Process:
+    1. Truncates existing data from Bronze tables.
+    2. Bulk inserts fresh data from CSV files.
+    3. Displays progress messages using PRINT statements.
+    4. Loads all six CRM and ERP tables.
+
+Loading Method:
+    Full Load
+
+Source:
+    CRM and ERP CSV files.
+
+=========================================================
+*/
+
+
+USE DataWarehouse;
+CREATE OR ALTER PROCEDURE Bronze.load_bronze
+AS
+BEGIN
+
+    SET NOCOUNT OFF;
+
+    DECLARE @start_time DATETIME;
+    DECLARE @end_time DATETIME;
+
+    DECLARE @batch_start_time DATETIME;
+    DECLARE @batch_end_time DATETIME;
+
+
+    BEGIN TRY
+
+        SET @batch_start_time = GETDATE();
+
+        PRINT '========================================';
+        PRINT 'LOADING BRONZE LAYER';
+        PRINT '========================================';
+
+
+        -- 1. CRM CUSTOMER INFO
+
+        PRINT 'Loading Bronze.crm_cust_info';
+
+        SET @start_time = GETDATE();
+
+        TRUNCATE TABLE Bronze.crm_cust_info;
+
+        BULK INSERT Bronze.crm_cust_info
+        FROM '/var/opt/mssql/data/cust_info.csv'
+        WITH (
+            FIRSTROW = 2,
+            FIELDTERMINATOR = ',',
+            ROWTERMINATOR = '0x0a',
+            TABLOCK
+        );
+
+        SET @end_time = GETDATE();
+
+        PRINT 'crm_cust_info Loading Time: '
+            + CAST(DATEDIFF(SECOND, @start_time, @end_time) AS NVARCHAR(50))
+            + ' Seconds';
+
+
+        -- 2. CRM PRODUCT INFO
+
+        PRINT 'Loading Bronze.crm_prd_info';
+
+        SET @start_time = GETDATE();
+
+        TRUNCATE TABLE Bronze.crm_prd_info;
+
+        BULK INSERT Bronze.crm_prd_info
+        FROM '/var/opt/mssql/data/prd_info.csv'
+        WITH (
+            FIRSTROW = 2,
+            FIELDTERMINATOR = ',',
+            ROWTERMINATOR = '0x0a',
+            TABLOCK
+        );
+
+        SET @end_time = GETDATE();
+
+        PRINT 'crm_prd_info Loading Time: '
+            + CAST(DATEDIFF(SECOND, @start_time, @end_time) AS NVARCHAR(50))
+            + ' Seconds';
+
+
+        -- 3. CRM SALES DETAILS
+
+        PRINT 'Loading Bronze.crm_sales_details';
+
+        SET @start_time = GETDATE();
+
+        TRUNCATE TABLE Bronze.crm_sales_details;
+
+        BULK INSERT Bronze.crm_sales_details
+        FROM '/var/opt/mssql/data/sales_details.csv'
+        WITH (
+            FIRSTROW = 2,
+            FIELDTERMINATOR = ',',
+            ROWTERMINATOR = '0x0a',
+            TABLOCK
+        );
+
+        SET @end_time = GETDATE();
+
+        PRINT 'crm_sales_details Loading Time: '
+            + CAST(DATEDIFF(SECOND, @start_time, @end_time) AS NVARCHAR(50))
+            + ' Seconds';
+
+
+        -- 4. ERP CUSTOMER AZ12
+
+        PRINT 'Loading Bronze.erp_cust_az12';
+
+        SET @start_time = GETDATE();
+
+        TRUNCATE TABLE Bronze.erp_cust_az12;
+
+        BULK INSERT Bronze.erp_cust_az12
+        FROM '/var/opt/mssql/data/CUST_AZ12.CSV'
+        WITH (
+            FIRSTROW = 2,
+            FIELDTERMINATOR = ',',
+            ROWTERMINATOR = '0x0a',
+            TABLOCK
+        );
+
+        SET @end_time = GETDATE();
+
+        PRINT 'erp_cust_az12 Loading Time: '
+            + CAST(DATEDIFF(SECOND, @start_time, @end_time) AS NVARCHAR(50))
+            + ' Seconds';
+
+
+        -- 5. ERP LOCATION A101
+
+        PRINT 'Loading Bronze.erp_loc_a101';
+
+        SET @start_time = GETDATE();
+
+        TRUNCATE TABLE Bronze.erp_loc_a101;
+
+        BULK INSERT Bronze.erp_loc_a101
+        FROM '/var/opt/mssql/data/LOC_A101.CSV'
+        WITH (
+            FIRSTROW = 2,
+            FIELDTERMINATOR = ',',
+            ROWTERMINATOR = '0x0a',
+            TABLOCK
+        );
+
+        SET @end_time = GETDATE();
+
+        PRINT 'erp_loc_a101 Loading Time: '
+            + CAST(DATEDIFF(SECOND, @start_time, @end_time) AS NVARCHAR(50))
+            + ' Seconds';
+
+
+        -- 6. ERP PRODUCT CATEGORY
+
+        PRINT 'Loading Bronze.erp_px_cat_g1v2';
+
+        SET @start_time = GETDATE();
+
+        TRUNCATE TABLE Bronze.erp_px_cat_g1v2;
+
+        BULK INSERT Bronze.erp_px_cat_g1v2
+        FROM '/var/opt/mssql/data/PX_CAT_G1V2.CSV'
+        WITH (
+            FIRSTROW = 2,
+            FIELDTERMINATOR = ',',
+            ROWTERMINATOR = '0x0a',
+            TABLOCK
+        );
+
+        SET @end_time = GETDATE();
+
+        PRINT 'erp_px_cat_g1v2 Loading Time: '
+            + CAST(DATEDIFF(SECOND, @start_time, @end_time) AS NVARCHAR(50))
+            + ' Seconds';
+
+
+        -- TOTAL BRONZE LAYER LOADING TIME
+
+        SET @batch_end_time = GETDATE();
+
+        PRINT '========================================';
+        PRINT 'BRONZE LAYER LOADED SUCCESSFULLY';
+
+        PRINT 'Total Bronze Loading Time: '
+            + CAST(DATEDIFF(SECOND, @batch_start_time, @batch_end_time) AS NVARCHAR(50))
+            + ' Seconds';
+
+        PRINT 'Completion Time: '
+            + CAST(@batch_end_time AS NVARCHAR(50));
+
+        PRINT '========================================';
+
+
+    END TRY
+
+    BEGIN CATCH
+
+        PRINT '========================================';
+        PRINT 'ERROR OCCURRED DURING LOADING BRONZE LAYER';
+
+        PRINT 'Error Message: ' + ERROR_MESSAGE();
+
+        PRINT 'Error Number: '
+            + CAST(ERROR_NUMBER() AS NVARCHAR(50));
+
+        PRINT 'Error State: '
+            + CAST(ERROR_STATE() AS NVARCHAR(50));
+
+        PRINT '========================================';
+
+    END CATCH
+
+END;
+EXEC Bronze.load_bronze;
